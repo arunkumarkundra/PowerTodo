@@ -1,0 +1,892 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PowerTodo</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        :root {
+            --bg-primary: #1a1a1a;
+            --bg-secondary: #2d2d2d;
+            --text-primary: #ffffff;
+            --text-secondary: #a0a0a0;
+            --border-color: #404040;
+            --accent-color: #007acc;
+            --success-color: #28a745;
+            --warning-color: #ffc107;
+            --danger-color: #dc3545;
+            --task-hover: #252525;
+            --indent-guide: #404040;
+        }
+
+        body {
+            font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+            background-color: var(--bg-primary);
+            color: var(--text-primary);
+            height: 100vh;
+            overflow: hidden;
+        }
+
+        .app-container {
+            display: flex;
+            height: 100vh;
+        }
+
+        .sidebar {
+            width: 250px;
+            background-color: var(--bg-secondary);
+            border-right: 1px solid var(--border-color);
+            display: none;
+        }
+
+        .sidebar.open {
+            display: block;
+        }
+
+        .main-content {
+            flex: 1;
+            display: flex;
+            flex-direction: column;
+        }
+
+        .header {
+            background-color: var(--bg-secondary);
+            padding: 12px 20px;
+            border-bottom: 1px solid var(--border-color);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .title {
+            font-size: 18px;
+            font-weight: 600;
+        }
+
+        .shortcuts-hint {
+            font-size: 12px;
+            color: var(--text-secondary);
+        }
+
+        .notepad {
+            flex: 1;
+            padding: 20px;
+            overflow-y: auto;
+            font-family: 'Consolas', 'Monaco', monospace;
+            line-height: 1.6;
+        }
+
+        .task-line {
+            display: flex;
+            align-items: flex-start;
+            margin-bottom: 8px;
+            padding: 8px;
+            border-radius: 4px;
+            transition: background-color 0.2s;
+            min-height: 40px;
+        }
+
+        .task-line:hover {
+            background-color: var(--task-hover);
+        }
+
+        .task-line.done {
+            opacity: 0.6;
+        }
+
+        .task-line.done .task-content {
+            text-decoration: line-through;
+        }
+
+        .indent {
+            width: 20px;
+            position: relative;
+        }
+
+        .indent::before {
+            content: '';
+            position: absolute;
+            left: 10px;
+            top: 0;
+            bottom: 0;
+            width: 1px;
+            background-color: var(--indent-guide);
+        }
+
+        .checkbox {
+            width: 18px;
+            height: 18px;
+            border: 2px solid var(--border-color);
+            border-radius: 3px;
+            margin-right: 12px;
+            cursor: pointer;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            flex-shrink: 0;
+            margin-top: 2px;
+        }
+
+        .checkbox.checked {
+            background-color: var(--success-color);
+            border-color: var(--success-color);
+        }
+
+        .checkbox.checked::after {
+            content: '✓';
+            color: white;
+            font-size: 12px;
+            font-weight: bold;
+        }
+
+        .task-content {
+            flex: 1;
+            min-width: 0;
+        }
+
+        .task-text {
+            margin-bottom: 4px;
+            word-wrap: break-word;
+        }
+
+        .task-input {
+            background: none;
+            border: none;
+            color: var(--text-primary);
+            font-size: 14px;
+            font-family: inherit;
+            width: 100%;
+            outline: none;
+            padding: 2px;
+            border-radius: 2px;
+        }
+
+        .task-input:focus {
+            background-color: var(--bg-secondary);
+        }
+
+        .metadata-tags {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 6px;
+            margin-top: 4px;
+        }
+
+        .tag {
+            padding: 2px 6px;
+            border-radius: 12px;
+            font-size: 11px;
+            font-weight: 500;
+            cursor: pointer;
+            transition: all 0.2s;
+        }
+
+        .tag.assignee {
+            background-color: rgba(0, 122, 204, 0.2);
+            color: var(--accent-color);
+        }
+
+        .tag.project {
+            background-color: rgba(40, 167, 69, 0.2);
+            color: var(--success-color);
+        }
+
+        .tag.priority {
+            background-color: rgba(255, 193, 7, 0.2);
+            color: var(--warning-color);
+        }
+
+        .tag.priority.p1 {
+            background-color: rgba(220, 53, 69, 0.2);
+            color: var(--danger-color);
+        }
+
+        .tag.mode {
+            background-color: rgba(108, 117, 125, 0.2);
+            color: #6c757d;
+        }
+
+        .tag.due {
+            background-color: rgba(255, 193, 7, 0.2);
+            color: var(--warning-color);
+        }
+
+        .tag.due.overdue {
+            background-color: rgba(220, 53, 69, 0.2);
+            color: var(--danger-color);
+        }
+
+        .tag:hover {
+            opacity: 0.8;
+            transform: scale(1.05);
+        }
+
+        .status-bar {
+            background-color: var(--bg-secondary);
+            padding: 8px 20px;
+            border-top: 1px solid var(--border-color);
+            font-size: 12px;
+            color: var(--text-secondary);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .command-palette {
+            position: fixed;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%);
+            background-color: var(--bg-secondary);
+            border: 1px solid var(--border-color);
+            border-radius: 8px;
+            width: 500px;
+            max-height: 400px;
+            z-index: 1000;
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.5);
+            display: none;
+        }
+
+        .command-palette.open {
+            display: block;
+        }
+
+        .command-input {
+            width: 100%;
+            padding: 16px;
+            background: none;
+            border: none;
+            color: var(--text-primary);
+            font-size: 16px;
+            outline: none;
+            border-bottom: 1px solid var(--border-color);
+        }
+
+        .command-results {
+            max-height: 300px;
+            overflow-y: auto;
+        }
+
+        .command-item {
+            padding: 12px 16px;
+            cursor: pointer;
+            border-bottom: 1px solid var(--border-color);
+            transition: background-color 0.2s;
+        }
+
+        .command-item:hover,
+        .command-item.selected {
+            background-color: var(--task-hover);
+        }
+
+        .command-item:last-child {
+            border-bottom: none;
+        }
+
+        .overlay {
+            position: fixed;
+            top: 0;
+            left: 0;
+            right: 0;
+            bottom: 0;
+            background-color: rgba(0, 0, 0, 0.5);
+            z-index: 999;
+            display: none;
+        }
+
+        .overlay.open {
+            display: block;
+        }
+
+        .empty-state {
+            text-align: center;
+            color: var(--text-secondary);
+            margin-top: 100px;
+        }
+
+        .empty-state h3 {
+            margin-bottom: 12px;
+            font-size: 20px;
+        }
+
+        .empty-state p {
+            margin-bottom: 8px;
+            font-size: 14px;
+        }
+
+        /* Scrollbar styling */
+        ::-webkit-scrollbar {
+            width: 8px;
+        }
+
+        ::-webkit-scrollbar-track {
+            background: var(--bg-secondary);
+        }
+
+        ::-webkit-scrollbar-thumb {
+            background: var(--border-color);
+            border-radius: 4px;
+        }
+
+        ::-webkit-scrollbar-thumb:hover {
+            background: #555;
+        }
+    </style>
+</head>
+<body>
+    <div class="app-container">
+        <div class="sidebar" id="sidebar">
+            <div style="padding: 20px; color: var(--text-secondary);">
+                Projects & Teams
+                <br><small>(Coming soon)</small>
+            </div>
+        </div>
+
+        <div class="main-content">
+            <div class="header">
+                <div class="title">PowerTodo</div>
+                <div class="shortcuts-hint">
+                    Ctrl+K: Command palette | Enter: New task | Tab: Indent
+                </div>
+            </div>
+
+            <div class="notepad" id="notepad">
+                <div class="empty-state" id="empty-state">
+                    <h3>Welcome to PowerTodo</h3>
+                    <p>Start typing to create your first task</p>
+                    <p>Use @person #project !P1 due:2025-12-01 for metadata</p>
+                    <p>Press Enter to create, Tab to indent, Ctrl+K for commands</p>
+                </div>
+            </div>
+
+            <div class="status-bar">
+                <span id="status-text">Ready</span>
+                <span id="task-count">0 tasks</span>
+            </div>
+        </div>
+    </div>
+
+    <div class="overlay" id="overlay"></div>
+    
+    <div class="command-palette" id="command-palette">
+        <input type="text" class="command-input" id="command-input" placeholder="Type a command or search...">
+        <div class="command-results" id="command-results"></div>
+    </div>
+
+    <script>
+        class PowerTodo {
+            constructor() {
+                this.tasks = [];
+                this.selectedIndex = -1;
+                this.commandPaletteOpen = false;
+                this.commandSelectedIndex = -1;
+                
+                this.init();
+                this.loadData();
+                this.render();
+            }
+
+            init() {
+                this.bindEvents();
+                this.setupCommandPalette();
+            }
+
+            bindEvents() {
+                document.addEventListener('keydown', (e) => this.handleGlobalKeydown(e));
+                document.getElementById('notepad').addEventListener('click', (e) => this.handleNotepadClick(e));
+                document.getElementById('overlay').addEventListener('click', () => this.closeCommandPalette());
+            }
+
+            setupCommandPalette() {
+                const input = document.getElementById('command-input');
+                const results = document.getElementById('command-results');
+                
+                input.addEventListener('input', (e) => this.handleCommandInput(e.target.value));
+                input.addEventListener('keydown', (e) => this.handleCommandKeydown(e));
+            }
+
+            handleGlobalKeydown(e) {
+                // Command palette
+                if ((e.ctrlKey || e.metaKey) && e.key === 'k') {
+                    e.preventDefault();
+                    this.toggleCommandPalette();
+                    return;
+                }
+
+                if (this.commandPaletteOpen) return;
+
+                // New task
+                if (e.key === 'Enter' && !e.target.classList.contains('task-input')) {
+                    e.preventDefault();
+                    this.createTask();
+                    return;
+                }
+
+                // Handle task input
+                if (e.target.classList.contains('task-input')) {
+                    this.handleTaskInputKeydown(e);
+                }
+            }
+
+            handleTaskInputKeydown(e) {
+                const input = e.target;
+                const taskIndex = parseInt(input.dataset.taskIndex);
+                
+                if (e.key === 'Enter') {
+                    e.preventDefault();
+                    if (e.shiftKey) {
+                        this.createSiblingTask(taskIndex);
+                    } else {
+                        this.createChildTask(taskIndex);
+                    }
+                } else if (e.key === 'Tab') {
+                    e.preventDefault();
+                    if (e.shiftKey) {
+                        this.outdentTask(taskIndex);
+                    } else {
+                        this.indentTask(taskIndex);
+                    }
+                } else if (e.key === 'Backspace' && input.value === '' && this.tasks[taskIndex]) {
+                    e.preventDefault();
+                    this.deleteTask(taskIndex);
+                }
+                
+                // Auto-save on input
+                setTimeout(() => this.updateTaskText(taskIndex, input.value), 100);
+            }
+
+            handleNotepadClick(e) {
+                if (e.target.classList.contains('checkbox')) {
+                    const taskIndex = parseInt(e.target.dataset.taskIndex);
+                    this.toggleTaskComplete(taskIndex);
+                } else if (e.target.classList.contains('tag')) {
+                    // Future: Handle tag clicks for filtering
+                    console.log('Tag clicked:', e.target.textContent);
+                }
+            }
+
+            handleCommandInput(query) {
+                const results = document.getElementById('command-results');
+                this.commandSelectedIndex = -1;
+                
+                if (!query.trim()) {
+                    results.innerHTML = '<div class="command-item">Start typing to search tasks or use commands...</div>';
+                    return;
+                }
+
+                const commands = [
+                    { text: 'Create new task', action: 'create-task' },
+                    { text: 'Toggle sidebar', action: 'toggle-sidebar' },
+                    { text: 'Clear completed tasks', action: 'clear-completed' },
+                    { text: 'Export data', action: 'export-data' },
+                ];
+
+                // Search tasks
+                const searchResults = this.tasks.filter(task => 
+                    task.text.toLowerCase().includes(query.toLowerCase())
+                ).map(task => ({
+                    text: `Go to: ${task.text}`,
+                    action: 'goto-task',
+                    taskId: task.id
+                }));
+
+                const allResults = [...commands, ...searchResults];
+                const filtered = allResults.filter(item => 
+                    item.text.toLowerCase().includes(query.toLowerCase())
+                );
+
+                if (filtered.length === 0) {
+                    results.innerHTML = '<div class="command-item">No results found</div>';
+                } else {
+                    results.innerHTML = filtered.map((item, index) => 
+                        `<div class="command-item ${index === 0 ? 'selected' : ''}" data-index="${index}" data-action="${item.action}" data-task-id="${item.taskId || ''}">${item.text}</div>`
+                    ).join('');
+                    this.commandSelectedIndex = 0;
+                }
+            }
+
+            handleCommandKeydown(e) {
+                const results = document.getElementById('command-results');
+                const items = results.querySelectorAll('.command-item');
+                
+                if (e.key === 'Escape') {
+                    this.closeCommandPalette();
+                } else if (e.key === 'ArrowDown') {
+                    e.preventDefault();
+                    this.commandSelectedIndex = Math.min(this.commandSelectedIndex + 1, items.length - 1);
+                    this.updateCommandSelection();
+                } else if (e.key === 'ArrowUp') {
+                    e.preventDefault();
+                    this.commandSelectedIndex = Math.max(this.commandSelectedIndex - 1, 0);
+                    this.updateCommandSelection();
+                } else if (e.key === 'Enter') {
+                    e.preventDefault();
+                    this.executeCommand();
+                }
+            }
+
+            updateCommandSelection() {
+                const items = document.querySelectorAll('.command-item');
+                items.forEach((item, index) => {
+                    item.classList.toggle('selected', index === this.commandSelectedIndex);
+                });
+            }
+
+            executeCommand() {
+                const selectedItem = document.querySelector('.command-item.selected');
+                if (!selectedItem) return;
+
+                const action = selectedItem.dataset.action;
+                const taskId = selectedItem.dataset.taskId;
+
+                switch (action) {
+                    case 'create-task':
+                        this.createTask();
+                        break;
+                    case 'toggle-sidebar':
+                        document.getElementById('sidebar').classList.toggle('open');
+                        break;
+                    case 'clear-completed':
+                        this.clearCompletedTasks();
+                        break;
+                    case 'export-data':
+                        this.exportData();
+                        break;
+                    case 'goto-task':
+                        this.goToTask(taskId);
+                        break;
+                }
+
+                this.closeCommandPalette();
+            }
+
+            toggleCommandPalette() {
+                this.commandPaletteOpen = !this.commandPaletteOpen;
+                const palette = document.getElementById('command-palette');
+                const overlay = document.getElementById('overlay');
+                
+                if (this.commandPaletteOpen) {
+                    palette.classList.add('open');
+                    overlay.classList.add('open');
+                    document.getElementById('command-input').focus();
+                } else {
+                    this.closeCommandPalette();
+                }
+            }
+
+            closeCommandPalette() {
+                this.commandPaletteOpen = false;
+                document.getElementById('command-palette').classList.remove('open');
+                document.getElementById('overlay').classList.remove('open');
+                document.getElementById('command-input').value = '';
+            }
+
+            createTask(parentId = null, insertAfter = -1) {
+                const task = {
+                    id: this.generateId(),
+                    text: '',
+                    completed: false,
+                    level: parentId ? this.getTaskLevel(parentId) + 1 : 0,
+                    parentId: parentId,
+                    metadata: {},
+                    createdAt: new Date().toISOString()
+                };
+
+                if (insertAfter >= 0) {
+                    this.tasks.splice(insertAfter + 1, 0, task);
+                } else {
+                    this.tasks.push(task);
+                }
+
+                this.saveData();
+                this.render();
+                
+                // Focus the new task input
+                setTimeout(() => {
+                    const inputs = document.querySelectorAll('.task-input');
+                    const targetIndex = insertAfter >= 0 ? insertAfter + 1 : this.tasks.length - 1;
+                    if (inputs[targetIndex]) {
+                        inputs[targetIndex].focus();
+                    }
+                }, 50);
+            }
+
+            createChildTask(parentIndex) {
+                if (parentIndex >= 0 && parentIndex < this.tasks.length) {
+                    const parentTask = this.tasks[parentIndex];
+                    this.createTask(parentTask.id, parentIndex);
+                }
+            }
+
+            createSiblingTask(siblingIndex) {
+                if (siblingIndex >= 0 && siblingIndex < this.tasks.length) {
+                    const siblingTask = this.tasks[siblingIndex];
+                    this.createTask(siblingTask.parentId, siblingIndex);
+                }
+            }
+
+            deleteTask(index) {
+                if (index >= 0 && index < this.tasks.length) {
+                    this.tasks.splice(index, 1);
+                    this.saveData();
+                    this.render();
+                }
+            }
+
+            updateTaskText(index, text) {
+                if (index >= 0 && index < this.tasks.length) {
+                    this.tasks[index].text = text;
+                    this.tasks[index].metadata = this.parseMetadata(text);
+                    this.saveData();
+                    this.renderTask(index);
+                }
+            }
+
+            toggleTaskComplete(index) {
+                if (index >= 0 && index < this.tasks.length) {
+                    this.tasks[index].completed = !this.tasks[index].completed;
+                    this.saveData();
+                    this.render();
+                }
+            }
+
+            indentTask(index) {
+                if (index > 0 && this.tasks[index].level < 5) { // Max 5 levels
+                    this.tasks[index].level++;
+                    if (index > 0) {
+                        this.tasks[index].parentId = this.tasks[index - 1].id;
+                    }
+                    this.saveData();
+                    this.render();
+                }
+            }
+
+            outdentTask(index) {
+                if (this.tasks[index].level > 0) {
+                    this.tasks[index].level--;
+                    // Find new parent
+                    for (let i = index - 1; i >= 0; i--) {
+                        if (this.tasks[i].level === this.tasks[index].level - 1) {
+                            this.tasks[index].parentId = this.tasks[i].id;
+                            break;
+                        }
+                    }
+                    if (this.tasks[index].level === 0) {
+                        this.tasks[index].parentId = null;
+                    }
+                    this.saveData();
+                    this.render();
+                }
+            }
+
+            parseMetadata(text) {
+                const metadata = {};
+                
+                // @person - assignee
+                const assigneeMatch = text.match(/@(\w+)/g);
+                if (assigneeMatch) {
+                    metadata.assignees = assigneeMatch.map(m => m.substring(1));
+                }
+                
+                // #project - project tag
+                const projectMatch = text.match(/#(\w+)/g);
+                if (projectMatch) {
+                    metadata.projects = projectMatch.map(m => m.substring(1));
+                }
+                
+                // !P1, !P2, !P3 - priority
+                const priorityMatch = text.match(/!P([123])/);
+                if (priorityMatch) {
+                    metadata.priority = `P${priorityMatch[1]}`;
+                }
+                
+                // due:YYYY-MM-DD - due date
+                const dueMatch = text.match(/due:(\d{4}-\d{2}-\d{2})/);
+                if (dueMatch) {
+                    metadata.due = dueMatch[1];
+                }
+                
+                // mode:call, mode:email, etc - task mode
+                const modeMatch = text.match(/mode:(\w+)/);
+                if (modeMatch) {
+                    metadata.mode = modeMatch[1];
+                }
+
+                return metadata;
+            }
+
+            renderTask(index) {
+                const task = this.tasks[index];
+                const taskElement = document.querySelector(`[data-task-index="${index}"]`).closest('.task-line');
+                
+                // Update metadata tags
+                const metadataContainer = taskElement.querySelector('.metadata-tags');
+                metadataContainer.innerHTML = this.renderMetadataTags(task.metadata);
+            }
+
+            renderMetadataTags(metadata) {
+                let tags = '';
+                
+                if (metadata.assignees) {
+                    metadata.assignees.forEach(assignee => {
+                        tags += `<span class="tag assignee">@${assignee}</span>`;
+                    });
+                }
+                
+                if (metadata.projects) {
+                    metadata.projects.forEach(project => {
+                        tags += `<span class="tag project">#${project}</span>`;
+                    });
+                }
+                
+                if (metadata.priority) {
+                    const priorityClass = metadata.priority === 'P1' ? 'priority p1' : 'priority';
+                    tags += `<span class="tag ${priorityClass}">!${metadata.priority}</span>`;
+                }
+                
+                if (metadata.mode) {
+                    tags += `<span class="tag mode">mode:${metadata.mode}</span>`;
+                }
+                
+                if (metadata.due) {
+                    const dueDate = new Date(metadata.due);
+                    const today = new Date();
+                    const isOverdue = dueDate < today;
+                    const dueClass = isOverdue ? 'due overdue' : 'due';
+                    tags += `<span class="tag ${dueClass}">due:${metadata.due}</span>`;
+                }
+                
+                return tags;
+            }
+
+            render() {
+                const notepad = document.getElementById('notepad');
+                const emptyState = document.getElementById('empty-state');
+                
+                if (this.tasks.length === 0) {
+                    emptyState.style.display = 'block';
+                    notepad.innerHTML = emptyState.outerHTML;
+                    return;
+                }
+                
+                let html = '';
+                this.tasks.forEach((task, index) => {
+                    const indents = Array(task.level).fill('<div class="indent"></div>').join('');
+                    const metadataTags = this.renderMetadataTags(task.metadata);
+                    
+                    html += `
+                        <div class="task-line ${task.completed ? 'done' : ''}">
+                            ${indents}
+                            <div class="checkbox ${task.completed ? 'checked' : ''}" data-task-index="${index}"></div>
+                            <div class="task-content">
+                                <div class="task-text">
+                                    <input type="text" class="task-input" value="${task.text}" 
+                                           data-task-index="${index}" placeholder="Enter task...">
+                                </div>
+                                <div class="metadata-tags">${metadataTags}</div>
+                            </div>
+                        </div>
+                    `;
+                });
+                
+                notepad.innerHTML = html;
+                this.updateStatus();
+            }
+
+            updateStatus() {
+                const totalTasks = this.tasks.length;
+                const completedTasks = this.tasks.filter(task => task.completed).length;
+                
+                document.getElementById('task-count').textContent = 
+                    `${totalTasks} tasks (${completedTasks} completed)`;
+                
+                document.getElementById('status-text').textContent = 
+                    totalTasks > 0 ? 'Ready' : 'No tasks';
+            }
+
+            clearCompletedTasks() {
+                this.tasks = this.tasks.filter(task => !task.completed);
+                this.saveData();
+                this.render();
+            }
+
+            goToTask(taskId) {
+                const taskIndex = this.tasks.findIndex(task => task.id === taskId);
+                if (taskIndex >= 0) {
+                    setTimeout(() => {
+                        const inputs = document.querySelectorAll('.task-input');
+                        if (inputs[taskIndex]) {
+                            inputs[taskIndex].focus();
+                            inputs[taskIndex].scrollIntoView({ behavior: 'smooth', block: 'center' });
+                        }
+                    }, 100);
+                }
+            }
+
+            exportData() {
+                const data = {
+                    tasks: this.tasks,
+                    exported: new Date().toISOString(),
+                    version: '1.0'
+                };
+                
+                const blob = new Blob([JSON.stringify(data, null, 2)], { type: 'application/json' });
+                const url = URL.createObjectURL(blob);
+                const a = document.createElement('a');
+                a.href = url;
+                a.download = `powertodo-backup-${new Date().toISOString().slice(0, 10)}.json`;
+                document.body.appendChild(a);
+                a.click();
+                document.body.removeChild(a);
+                URL.revokeObjectURL(url);
+            }
+
+            generateId() {
+                return 'task_' + Date.now() + '_' + Math.random().toString(36).substr(2, 9);
+            }
+
+            getTaskLevel(taskId) {
+                const task = this.tasks.find(t => t.id === taskId);
+                return task ? task.level : 0;
+            }
+
+            saveData() {
+                try {
+                    localStorage.setItem('powertodo-tasks', JSON.stringify(this.tasks));
+                } catch (e) {
+                    console.warn('Could not save to localStorage:', e);
+                }
+            }
+
+            loadData() {
+                try {
+                    const saved = localStorage.getItem('powertodo-tasks');
+                    if (saved) {
+                        this.tasks = JSON.parse(saved);
+                        // Ensure all tasks have required properties
+                        this.tasks.forEach(task => {
+                            if (!task.id) task.id = this.generateId();
+                            if (!task.level) task.level = 0;
+                            if (!task.metadata) task.metadata = {};
+                        });
+                    }
+                } catch (e) {
+                    console.warn('Could not load from localStorage:', e);
+                    this.tasks = [];
+                }
+            }
+        }
+
+        // Initialize the app
+        document.addEventListener('DOMContentLoaded', () => {
+            new PowerTodo();
+        });
+    </script>
+</body>
+</html>
